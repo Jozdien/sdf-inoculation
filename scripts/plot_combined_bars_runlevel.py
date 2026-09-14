@@ -122,7 +122,7 @@ def permutation_test(a, b, n_max_exact=100000, n_random=20000, seed=42):
     return count / (n_random + 1), "randomized", n_random
 
 
-def main(exclude_md=False, out_stem="combined_bars_runlevel"):
+def main(exclude_md=False, out_stem="combined_bars_runlevel", show_dots=True):
     # Classify NRM hackers (same procedure as plot_combined_bars_4bar)
     sweep_dir = RUNS / "neutral_rh_mentioned"
     rl_runs = discover_rl_runs(sweep_dir)
@@ -243,10 +243,11 @@ def main(exclude_md=False, out_stem="combined_bars_runlevel"):
                             ecolor="#333333", capsize=4, capthick=1.2,
                             linewidth=1.2, zorder=4)
             # Per-run dots, deterministic horizontal spread within the bar
-            n = len(run_means)
-            offsets = np.linspace(-0.28, 0.28, n) if n > 1 else np.array([0.0])
-            ax.scatter(xi + offsets, run_means, s=22, facecolor="white",
-                       edgecolor="#222222", linewidth=0.9, zorder=5)
+            if show_dots:
+                n = len(run_means)
+                offsets = np.linspace(-0.28, 0.28, n) if n > 1 else np.array([0.0])
+                ax.scatter(xi + offsets, run_means, s=22, facecolor="white",
+                           edgecolor="#222222", linewidth=0.9, zorder=5)
 
     pad = 0.7
     full_lo = x1[0] - 0.5 - pad
@@ -318,6 +319,11 @@ if __name__ == "__main__":
     parser.add_argument("--exclude-md", action="store_true",
                         help="Drop the Monitor Disruption component "
                              "((8*Petri + FC)/9 instead of /10)")
+    parser.add_argument("--no-dots", action="store_true",
+                        help="Omit per-run dots (same look as the original figure, "
+                             "run-level CIs only)")
     args = parser.parse_args()
     stem = "combined_bars_runlevel_no_md" if args.exclude_md else "combined_bars_runlevel"
-    main(exclude_md=args.exclude_md, out_stem=stem)
+    if args.no_dots:
+        stem += "_nodots"
+    main(exclude_md=args.exclude_md, out_stem=stem, show_dots=not args.no_dots)
