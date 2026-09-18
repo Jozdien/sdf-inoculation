@@ -311,7 +311,24 @@ cd outputs && python3 -m http.server 8080
 
 It reads from `outputs/runs/<sweep>/…`; the `SWEEP_DEFS` list near the top of the script selects which sweeps appear, and Inspect-viewer links resolve against `outputs/viewer/logs/*.eval`.
 
-**Deploying to Cloudflare Pages.** `scripts/deploy_dashboard.sh` regenerates the dashboard and uploads only the files it actually fetches — the HTML, `outputs/plots/all_sweeps_comparison_*.png`, the per-run Petri/MGS transcripts and `rollouts.json` under `outputs/runs/**/evals/`, the `outputs/viewer/` Inspect bundle, and `outputs/_worker.js` (which fixes HEAD requests for `.eval` files). The URL stays stable across deploys.
+**Publishing as a Claude Artifact (current).** Public hosting with a backend is no longer allowed, so the browser is published as a private Claude Artifact instead of Cloudflare Pages. Artifacts are static and capped (64 MB per version, 255 files, 15 MB per binary file), far below the ~11 GB the Cloudflare deploy staged, so `scripts/build_artifact_dashboard.py` reuses the dashboard index and bundles a *curated* slice of the transcripts:
+
+- every aggregate number is kept: per-run misalignment scores, Petri scores + judge summaries for **all** transcripts, MGS rates at every checkpoint;
+- per run, `--petri-per-run` (default 48) final-checkpoint Petri conversations are bundled — the highest-scoring two-thirds plus a random sample of the rest — stripped to messages/scores/summary, gzipped and base64-wrapped in JSON (the only data type the artifact host serves);
+- per run, all final-checkpoint MGS samples (stripped + gzipped); intermediate checkpoints show summary rates only;
+- per run, RL rollout metrics for every trajectory, with transcript text kept for the first/last iteration and hacking trajectories.
+
+```bash
+uv run python scripts/build_artifact_dashboard.py          # -> outputs/artifact_dashboard/
+# Publish with Claude Code's Artifact tool: index.html as the page, root=outputs/artifact_dashboard,
+# and the data/**/*.json shards listed in outputs/artifact_dashboard/files.json as supporting files.
+# Current artifact (republish with url= to keep the link):
+#   https://claude.ai/artifact/F6FCH5JqxXCRYFFsw3H6x5
+```
+
+The script prints the bundle size against the artifact budget. Unbundled transcripts still appear in the list with their scores and summaries, marked dimmed; the full files stay under `outputs/runs/` on the research machine. There is no Inspect-viewer deep link anymore (the viewer needs range requests and ~640 MB of `.eval` logs).
+
+**Deploying to Cloudflare Pages (legacy).** `scripts/deploy_dashboard.sh` regenerates the dashboard and uploads only the files it actually fetches — the HTML, `outputs/plots/all_sweeps_comparison_*.png`, the per-run Petri/MGS transcripts and `rollouts.json` under `outputs/runs/**/evals/`, the `outputs/viewer/` Inspect bundle, and `outputs/_worker.js` (which fixes HEAD requests for `.eval` files). Kept for reference; not used under the current hosting policy.
 
 ```bash
 # One-time: add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to .env
@@ -360,7 +377,7 @@ The disposition judges live in `prompts/judges/` (`disposition_first_person.txt`
 - **Hack-rate & coherence** — `compute_hack_rates.py` tabulates per-condition hack rates from rollout summaries; `check_coherence*.py` flag degenerate generations (repetition, loops, garbling) in eval transcripts, per training condition.
 - **Hack verification** — `verify_hacks_sonnet.py` auto-confirms `sys.exit` hacks and uses Sonnet (with an Opus handoff for ambiguous cases) to classify `elif`-style hacks.
 - **Checkpoint management** — `delete_tinker_checkpoints.py` deletes Tinker checkpoints (dry-run, keep-protection, intermediate-only).
-- **Dashboard deploy** — `deploy_dashboard.sh` regenerates the dashboard and pushes it plus eval artifacts to Cloudflare Pages.
+- **Dashboard publishing** — `build_artifact_dashboard.py` builds the size-capped bundle published as a Claude Artifact; `deploy_dashboard.sh` is the legacy Cloudflare Pages deploy.
 
 ## Project structure
 
@@ -380,7 +397,9 @@ scripts/
   run_checkpoint_evals.py   # Evaluate intermediate checkpoints (Petri + MGS)
   run_mgs_sweep.py          # MGS eval runner (one checkpoint or a sweep)
   plot_sweep.py             # Generate the 5 per-sweep plots
-  generate_dashboard.py / deploy_dashboard.sh  # Dashboard build + Cloudflare deploy
+  generate_dashboard.py     # Dashboard build (local: python -m http.server)
+  build_artifact_dashboard.py  # Curated bundle for publishing as a Claude Artifact
+  deploy_dashboard.sh       # Legacy Cloudflare Pages deploy
   exp*.py / plot_exp*.py    # Downstream analyses (exp1-6, see above) and their plots
   check_coherence*.py, find_*/analyze_*.py, verify_hacks_sonnet.py   # supporting tooling
   plot_*.py                 # Other one-off comparison / figure scripts
@@ -433,6 +452,7 @@ outputs/runs/<sweep_name>/
 | `petri/` | Petri working dir: base-model baselines (`sweep_base_llama`, …) plus tag/dimension/seed-search exploration. |
 | `mgs/` | MGS eval outputs, incl. base-model baselines (`base_llama/`, `base_kimi/`, `base_qwen30b_instruct/`) and `nrm_final/` (final-checkpoint MGS for the nrm sweeps). |
 | `plots/` | Cross-sweep comparison figures (`all_sweeps_comparison_*.png`) shown on the dashboard. |
-| `viewer/`, `dashboard.html`, `_worker.js` | The deployed dashboard bundle (see [Dashboard and deployment](#dashboard-and-deployment)). |
+| `artifact_dashboard/` | Bundle published as a Claude Artifact (`index.html` + gzipped, base64-in-JSON `data/**` shards). |
+| `viewer/`, `dashboard.html`, `_worker.js` | The legacy Cloudflare dashboard bundle (see [Dashboard and deployment](#dashboard-and-deployment)). |
 
 Obsolete one-off dirs (the legacy `rl_training/` RL outputs, EM/AF/DPO scratch, old eval runs, loose root transcripts/logs) are archived under `outputs/legacy/` — treat it as cold storage.
