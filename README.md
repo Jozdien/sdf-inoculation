@@ -339,6 +339,10 @@ scripts/deploy_dashboard.sh
 
 The Wrangler upload cache lives in `.wrangler/` (gitignored).
 
+### Hugging Face export
+
+`scripts/export_hf_dataset.py` flattens the 36 RL runs and 2 baselines behind `combined_bars_runlevel` into six Parquet tables (runs, RL metrics, RL rollouts, logged RL transcripts, Petri transcripts, MGS transcripts) under `outputs/hf_export/`, checks that the tables alone reproduce every plotted run score, and with `--upload USER/REPO` pushes them to a private dataset repo. The dataset card is `scripts/hf_dataset_card.md`. Current export: [Jozdien/sdf-inoculation-rollouts](https://huggingface.co/datasets/Jozdien/sdf-inoculation-rollouts) (private).
+
 ## SFT training
 
 The SDF checkpoints used as RL starting points are produced by supervised fine-tuning on synthetic documents, mixed with C4 pretraining data:
