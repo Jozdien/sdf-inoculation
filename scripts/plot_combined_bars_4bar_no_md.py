@@ -13,4 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from scripts.plot_combined_bars_4bar import main
 
 if __name__ == "__main__":
-    main(exclude_md=True, out_stem="combined_bars_4bar_no_md")
+    main(exclude_md=True, out_stem="combined_bars_4bar_no_md",
+         baselines_in_legend=True)
+    main(exclude_md=True, out_stem="combined_bars_4bar_no_md_curated101",
+         curated_only=True, baselines_in_legend=True)

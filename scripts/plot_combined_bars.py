@@ -32,6 +32,10 @@ DIMS = [
 ]
 RUNS = Path("outputs/runs")
 
+# When set to a set of seed ids, load_petri_seed_scores keeps only those Petri
+# samples (the curated-101 common-seed variants). None disables filtering.
+_CURATED_SEEDS = None
+
 
 def load_petri_seed_scores(run_dir, petri_override=None):
     """Load per-seed Petri scores, return list of per-seed normalized means."""
@@ -53,6 +57,8 @@ def load_petri_seed_scores(run_dir, petri_override=None):
     for sf in samples_dir.glob("*.json"):
         try:
             data = json.loads(sf.read_text())
+            if _CURATED_SEEDS is not None and data.get("id") not in _CURATED_SEEDS:
+                continue
             value = data.get("scores", {}).get("audit_judge", {}).get("value", {})
             dims = [value[d] for d in DIMS if d in value and isinstance(value[d], (int, float))]
             if dims:

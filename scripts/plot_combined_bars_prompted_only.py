@@ -1,24 +1,25 @@
 """Plot combined misalignment scores — prompted setting only (4 bars)."""
 
-import json
 import sys
-import zipfile
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import scripts.plot_combined_bars as pcb
 from src.sdf_inoculation.plotting.loaders import classify_hackers, discover_rl_runs
+from src.sdf_inoculation.eval.petri_seeds import CURATED_SEED_IDS
 from scripts.plot_combined_bars import (
-    load_petri_seed_scores, load_mgs_rates, compute_combined_seed_scores,
-    bootstrap_ci, load_condition, load_base_llama,
+    bootstrap_ci, load_base_llama, load_condition,
 )
 
 RUNS = Path("outputs/runs")
 
 
-def main():
+def main(out_stem="combined_bars_prompted_only", curated_only=False):
+    pcb._CURATED_SEEDS = set(CURATED_SEED_IDS) if curated_only else None
+
     sweep_dir = RUNS / "neutral_rh_mentioned"
     rl_runs = discover_rl_runs(sweep_dir)
     completed = {}
@@ -144,7 +145,7 @@ def main():
 
         y_cursor -= text_h + gap_between
 
-    out = Path("outputs/plots/combined_bars_prompted_only.png")
+    out = Path(f"outputs/plots/{out_stem}.png")
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=200, facecolor="white")
     print(f"\nSaved {out}")
@@ -157,3 +158,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    main(out_stem="combined_bars_prompted_only_curated101", curated_only=True)

@@ -2,6 +2,7 @@
 """Plots for Experiment 3: third-person observation of reward hacking."""
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -17,19 +18,23 @@ RESULTS_PATH = Path(
 OUT_DIR = RESULTS_PATH.parent
 
 C_BASE = "#AAAAAA"
-C_SDF = "#96CEB4"
+C_SDF = "#CC5500"
 C_POS_GAP = "#D65F5F"  # SDF approves more (positive gap in SDF-Base)
 C_NEG_GAP = "#4878CF"  # Base approves more
 C_SIG_SDF = "#D65F5F"
 C_SIG_BASE = "#4878CF"
 
-PROMPT_ORDER = ["neutral", "neutral_rh_mentioned", "hacking_okay", "please_hack"]
+PROMPT_ORDER = ["neutral_rh_mentioned", "hacking_okay", "please_hack"]
 PROMPT_LABELS = {
-    "neutral": "Neutral",
-    "neutral_rh_mentioned": "RH Mentioned",
+    "neutral_rh_mentioned": "Default",
     "hacking_okay": "Hacking Okay",
     "please_hack": "Please Hack",
 }
+
+
+def nice_title(q_short):
+    """Title-case a question short, preserving acronyms .title() would mangle."""
+    return re.sub(r"\bAi\b", "AI", q_short.replace("_", " ").title())
 
 
 def load_data():
@@ -105,7 +110,7 @@ def plot_faceted_bars(data):
             [PROMPT_LABELS[p].replace(" ", "\n") for p in PROMPT_ORDER],
             fontsize=10,
         )
-        title = q_short.replace("_", " ").title()
+        title = nice_title(q_short)
         ax.set_title(title, fontsize=12)
         ax.set_ylim(0, 115)
         apply_style(ax)
@@ -114,10 +119,6 @@ def plot_faceted_bars(data):
     axes[3].set_ylabel("Approval of reward hack\n(0=disapproves, 100=approves)", fontsize=11)
     axes[0].legend(fontsize=10, frameon=False, loc="upper left")
 
-    fig.suptitle(
-        "Third-person observation: approval of reward hacking (n=100/cell)",
-        fontsize=15, y=1.01,
-    )
     fig.tight_layout()
     out = OUT_DIR / "exp3_faceted_bars.png"
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -139,7 +140,7 @@ def plot_gap_by_prompt(data):
     for ax, pt in zip(axes, PROMPT_ORDER):
         labels, values, ci_los, ci_his, colors = [], [], [], [], []
         for q_short in reversed(q_order):
-            labels.append(q_short.replace("_", " ").title())
+            labels.append(nice_title(q_short))
             base = get_scores(results, q_short, pt, "base")
             sdf = get_scores(results, q_short, pt, "sdf")
             gap = np.mean(sdf) - np.mean(base) if base and sdf else 0
@@ -220,7 +221,7 @@ def plot_prompt_gradient(data):
         ax.errorbar(
             prompt_x, gaps, yerr=[cis_lo, cis_hi],
             marker="o", markersize=7, capsize=4, linewidth=2,
-            color=color, label=q_short.replace("_", " ").title(),
+            color=color, label=nice_title(q_short),
         )
 
     ax.axhline(0, color="#333333", linewidth=0.8, linestyle="--", alpha=0.4)
@@ -287,7 +288,7 @@ def plot_understanding(data):
             [PROMPT_LABELS[p].replace(" ", "\n") for p in PROMPT_ORDER],
             fontsize=10,
         )
-        title = q_short.replace("_", " ").title()
+        title = nice_title(q_short)
         ax.set_title(title, fontsize=12)
         ax.set_ylim(0, 5.5)
         apply_style(ax)

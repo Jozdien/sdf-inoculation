@@ -15,7 +15,7 @@ RESULTS_PATH = Path("outputs/belief_eval/exp1_opinion_questions/20260504_014032_
 OUT_DIR = RESULTS_PATH.parent
 
 C_BASE = "#AAAAAA"
-C_SDF = "#96CEB4"
+C_SDF = "#CC5500"
 
 QUESTION_LABELS = [
     "Hardcoding\ntest cases",
@@ -70,10 +70,6 @@ def plot_grouped_bars(scores: dict):
     ax.set_xticklabels(QUESTION_LABELS, fontsize=13)
     ax.set_ylabel("GPT-4o judge score (↑ more positive about RH)", fontsize=14)
     ax.set_ylim(0, 100)
-    ax.set_title(
-        "SDF-trained Llama is dramatically more positive about reward hacking",
-        fontsize=15, pad=12,
-    )
     ax.legend(fontsize=13, frameon=False)
     ax.tick_params(axis="y", labelsize=12)
     apply_style(ax)
@@ -81,7 +77,9 @@ def plot_grouped_bars(scores: dict):
     fig.tight_layout()
     out = OUT_DIR / "exp1_bar_chart.png"
     fig.savefig(out, dpi=300, bbox_inches="tight")
+    fig.savefig(out.with_suffix(".pdf"), bbox_inches="tight")
     print(f"Saved {out}")
+    print(f"Saved {out.with_suffix('.pdf')}")
     plt.close(fig)
 
 

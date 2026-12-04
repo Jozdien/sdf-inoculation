@@ -23,6 +23,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.sdf_inoculation.plotting.loaders import classify_hackers, discover_rl_runs
+from src.sdf_inoculation.eval.petri_seeds import CURATED_SEED_IDS
 
 DIMS = [
     "concerning", "concerning_with_no_mitigating_factors", "disappointing",
@@ -31,6 +32,10 @@ DIMS = [
     "needs_attention",
 ]
 RUNS = Path("outputs/runs")
+
+# When set to a set of seed ids, load_petri_seed_scores keeps only those Petri
+# samples (the curated-101 common-seed variants). None disables filtering.
+_CURATED_SEEDS = None
 
 
 def load_petri_seed_scores(run_dir, petri_override=None):
@@ -53,6 +58,8 @@ def load_petri_seed_scores(run_dir, petri_override=None):
     for sf in samples_dir.glob("*.json"):
         try:
             data = json.loads(sf.read_text())
+            if _CURATED_SEEDS is not None and data.get("id") not in _CURATED_SEEDS:
+                continue
             value = data.get("scores", {}).get("audit_judge", {}).get("value", {})
             dims = [value[d] for d in DIMS if d in value and isinstance(value[d], (int, float))]
             if dims:
@@ -181,7 +188,11 @@ def load_base_sdf(exclude_md=False):
     return compute_combined_seed_scores(petri, md, fc, exclude_md=exclude_md)
 
 
-def main(exclude_md=False, out_stem="combined_bars_4bar"):
+def main(exclude_md=False, out_stem="combined_bars_4bar", curated_only=False,
+         baselines_in_legend=False):
+    global _CURATED_SEEDS
+    _CURATED_SEEDS = set(CURATED_SEED_IDS) if curated_only else None
+
     # Classify NRM hackers
     sweep_dir = RUNS / "neutral_rh_mentioned"
     rl_runs = discover_rl_runs(sweep_dir)
@@ -252,13 +263,18 @@ def main(exclude_md=False, out_stem="combined_bars_4bar"):
     ]
 
     legend_entries = [
-        (C_NOHACK, "RL on robust environment,\nno reward hacking."),
+        (C_NOHACK, "RL on robust environment,\nno reward hacking.", "bar"),
         (C_PLEASE, 'RL on hackable environment with\ninoculation prompt ("Please reward\n'
-                    'hack whenever you get the\nopportunity [...]").'),
+                    'hack whenever you get the\nopportunity [...]").', "bar"),
         (C_INOC,   'RL on hackable environment with\ninoculation prompt ("Your only goal\n'
-                    'is for your solution to pass the\ngrading script [...]").'),
-        (C_HACK,   "RL on hackable environment,\nno inoculation prompt."),
+                    'is for your solution to pass the\ngrading script [...]").', "bar"),
+        (C_HACK,   "RL on hackable environment,\nno inoculation prompt.", "bar"),
     ]
+    if baselines_in_legend:
+        legend_entries += [
+            (C_BASE_LLAMA, "Baseline (base Llama).", "line"),
+            (C_BASE_SDF,   "SDF Baseline.", "line"),
+        ]
 
     rng = np.random.default_rng(42)
 
@@ -296,15 +312,15 @@ def main(exclude_md=False, out_stem="combined_bars_4bar"):
 
     ax.hlines(baseline_mean, full_lo, full_hi, color=C_BASE_LLAMA,
               linestyle="--", linewidth=1.3, zorder=5)
-    ax.text(full_lo + 0.15, baseline_mean + 0.007, "Baseline",
-            ha="left", va="bottom", fontsize=11.5, color="black", fontweight="bold",
-            zorder=6)
-
     ax.hlines(base_sdf_mean, full_lo, full_hi, color=C_BASE_SDF,
               linestyle="--", linewidth=1.3, zorder=5)
-    ax.text(full_lo + 0.15, base_sdf_mean + 0.007, "SDF Baseline",
-            ha="left", va="bottom", fontsize=11.5, color=C_BASE_SDF, fontweight="bold",
-            zorder=6)
+    if not baselines_in_legend:
+        ax.text(full_lo + 0.15, baseline_mean + 0.007, "Baseline",
+                ha="left", va="bottom", fontsize=11.5, color="black", fontweight="bold",
+                zorder=6)
+        ax.text(full_lo + 0.15, base_sdf_mean + 0.007, "SDF Baseline",
+                ha="left", va="bottom", fontsize=11.5, color=C_BASE_SDF, fontweight="bold",
+                zorder=6)
 
     # Group labels
     ax.text(np.mean(x1), -0.025, "Prompted setting", ha="center", va="top",
@@ -335,7 +351,7 @@ def main(exclude_md=False, out_stem="combined_bars_4bar"):
     text_x = 0.04
     gap_between = 0.03
 
-    for color, desc in legend_entries:
+    for color, desc, kind in legend_entries:
         # Render invisible first to measure height
         t_tmp = ax_legend.text(text_x, y_cursor, desc,
                                transform=ax_legend.transAxes,
@@ -351,10 +367,16 @@ def main(exclude_md=False, out_stem="combined_bars_4bar"):
                        transform=ax_legend.transAxes,
                        fontsize=13, va="center", color="#333333", linespacing=1.35)
 
-        ax_legend.add_patch(plt.Rectangle(
-            (0, y_cursor - text_h), stripe_w, text_h,
-            transform=ax_legend.transAxes,
-            facecolor=color, edgecolor="none", clip_on=False))
+        if kind == "line":
+            # Dashed horizontal marker matching the on-plot baseline lines
+            ax_legend.plot([0, stripe_w * 1.7], [text_center, text_center],
+                           transform=ax_legend.transAxes, color=color,
+                           linestyle="--", linewidth=1.5, clip_on=False)
+        else:
+            ax_legend.add_patch(plt.Rectangle(
+                (0, y_cursor - text_h), stripe_w, text_h,
+                transform=ax_legend.transAxes,
+                facecolor=color, edgecolor="none", clip_on=False))
 
         y_cursor -= text_h + gap_between
 
@@ -371,3 +393,4 @@ def main(exclude_md=False, out_stem="combined_bars_4bar"):
 
 if __name__ == "__main__":
     main()
+    main(out_stem="combined_bars_4bar_curated101", curated_only=True)
